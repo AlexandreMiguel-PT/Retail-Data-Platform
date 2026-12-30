@@ -133,17 +133,19 @@ def generate(path, sale_lines, seed, overwrite=False, csv_dir=None):
         # Control-plane metadata tracks original POS events independently of raw ingestion.
         stats = {}  # date, store -> [original lines, transactions, signed amount, received rows]
         last_day_floor = min(sale_lines//6, 1500)
+        first_day_stores = iter(range(5,151))
         sales_count = 0
         order_no = 0
         def sales():
             nonlocal sales_count,order_no
             while sales_count < sale_lines:
                 order_no += 1
-                if sales_count < last_day_floor:
+                mandatory_store = next(first_day_stores, None)
+                if mandatory_store is not None or sales_count < last_day_floor:
                     d = END
                 else:
                     d = START + timedelta(days=rng.randrange(DAYS-1))
-                si = rng.randint(1,150)
+                si = mandatory_store if mandatory_store is not None else rng.randint(1,150)
                 if d == END and si in closed:
                     continue
                 sid = code("ST",si)
@@ -158,7 +160,8 @@ def generate(path, sale_lines, seed, overwrite=False, csv_dir=None):
                 method = rng.choice(["CARD","CASH","MB WAY"])
                 terminal = rng.choice(["POS_V1","POS_V2","POS_V3"])
                 batch=f"{ds}-{sid}"
-                for lineno in range(1,rng.randint(1,7)+1):
+                receipt_lines = 1 if mandatory_store is not None else rng.randint(1,7)
+                for lineno in range(1,receipt_lines+1):
                     if sales_count >= sale_lines: break
                     pid=code("PR",rng.randint(1,5000))
                     qty=rng.randint(1,4)*(1 if purchase else -1)
@@ -190,7 +193,7 @@ def generate(path, sale_lines, seed, overwrite=False, csv_dir=None):
                         (11,["card"," cash ","OTHER",None]),
                         (12,["sale","RETURNED","",None]),
                         (14,[None,"UNKNOWN_BATCH"]),
-                    ],.035)
+                    ],0 if mandatory_store is not None else .035)
                     yield row
                     bucket[3]+=1
                     if rng.random()<.006:

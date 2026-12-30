@@ -15,6 +15,9 @@ class GeneratorSmokeTest(unittest.TestCase):
                 self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0],"ok")
                 self.assertEqual(conn.execute("SELECT COUNT(*) FROM raw_stores").fetchone()[0],152)
                 self.assertEqual(conn.execute("SELECT COUNT(*) FROM raw_sales").fetchone()[0],counts["raw_sales"])
+                stores = {r[0] for r in conn.execute("SELECT DISTINCT store_id FROM raw_store_calendar WHERE business_date='2026-12-29'")}
+                observed = {r[0] for r in conn.execute("SELECT DISTINCT store_id FROM raw_sales WHERE sale_timestamp LIKE '2026-12-29%'")}
+                self.assertEqual(len(stores - observed), 12)
             with self.assertRaises(FileExistsError):
                 generate(out,1000,42)
 
